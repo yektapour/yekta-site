@@ -50,6 +50,7 @@ Process name: overthink(paint)ing
 - [The Voters' Wall](https://yektapour.com/interactive/the-voters-wall/): Every voter who backed CHECKMEME: The Move, pinned to the wall.
 - [CHECKMEME: The March](https://yektapour.com/interactive/checkmeme-the-march/): A game from CHECKMEME: The Move. Grow an army of memes on an endless chessboard, beat the old system, win meme cards.
 - [CHECKMEME: The Move](https://yektapour.com/interactive/checkmeme/): An interactive painting for The Memes by 6529. Tap anything. Some things only happen at certain hours.
+- [Globus Sensation](https://yektapour.com/interactive/globus-sensation/): An interactive painting: touch the melting man, and a face bursts onto the wall in blood, screams from far away, and slowly fades.
 - [Futility](https://yektapour.com/interactive/futility/): An interactive painting: a man pushes a block against a wall, five blows bring it down, and behind it stands the same wall.
 - [An Image, Listened To](https://yektapour.com/interactive/an-image-listened-to/): An interactive work that takes any image and turns it into sound and film, by looking at it the way a person does.
 
