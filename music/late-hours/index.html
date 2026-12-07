@@ -137,7 +137,7 @@ TRACKS.forEach((tr,i)=>{
   list.appendChild(li);
 });
 const rows=[...list.children];
-{const tot=TRACKS.reduce((a,t)=>a+t.d,0);$('meta').textContent=`Lo-fi  |  ${TRACKS.length} tracks  |  ${Math.round(tot/60)} min`;}
+{const tot=TRACKS.reduce((a,t)=>a+t.d,0);$('meta').textContent=`Lofi  |  ${TRACKS.length} tracks  |  ${Math.round(tot/60)} min`;}
 
 /* ---------- audio ---------- */
 const audio=new Audio();audio.preload='auto';audio.setAttribute('playsinline','');
