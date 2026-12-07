@@ -36,7 +36,9 @@ h1{font-family:var(--display);font-weight:500;font-size:clamp(40px,5.2vw,64px);l
 .bars i{display:block;width:2px;height:12px;background:var(--red);transform-origin:bottom;transform:scaleY(.2)}
 .tt{min-width:0}
 .tt b{display:block;font-weight:500;font-size:14px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tt small{display:block;margin-top:4px;font-size:10.5px;letter-spacing:.14em;color:var(--mut)}
+.tt small{display:block;margin-top:4px;font-size:10.5px;letter-spacing:.14em;color:var(--mut);white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.tt small .pt{color:rgba(236,232,225,.7)}
+.row.on .tt small .pt{color:var(--red)}
 .du{font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
 .row.on{background:rgba(227,20,31,.06)}
 .row.on .kn{background:var(--red);box-shadow:0 0 10px rgba(227,20,31,.8)}
@@ -116,14 +118,14 @@ h1{font-family:var(--display);font-weight:500;font-size:clamp(40px,5.2vw,64px);l
 'use strict';
 /* Tracks */
 const TRACKS=[
- {t:'Lights Off',h:'F major  |  76 BPM',d:166.7,src:'audio/01.mp3'},
- {t:'Paper Moon',h:'A minor  |  84 BPM',d:151.1,src:'audio/02.mp3'},
- {t:'3 AM Kitchen',h:'Eb major  |  72 BPM',d:175.9,src:'audio/03.mp3'},
- {t:'Static Hearts',h:'E minor  |  90 BPM',d:141.2,src:'audio/04.mp3'},
- {t:'Rain on the Bus',h:'C major  |  78 BPM',d:162.5,src:'audio/05.mp3'},
- {t:'Empty Street (Interlude)',h:'D dorian  |  70 BPM',d:84.8,src:'audio/06.mp3'},
- {t:'Slow Orbit',h:'G major  |  82 BPM',d:154.7,src:'audio/07.mp3'},
- {t:'Goodnight, Again',h:'Bb major  |  74 BPM',d:197.1,src:'audio/08.mp3'}
+ {t:'Lights Off',h:'F major  |  76 BPM',d:166.7,src:'audio/01.mp3',art:'art/01.jpg',p:'Dilemma'},
+ {t:'Paper Moon',h:'A minor  |  84 BPM',d:151.1,src:'audio/02.mp3',art:'art/02.jpg',p:'Bearer'},
+ {t:'3 AM Kitchen',h:'Eb major  |  72 BPM',d:175.9,src:'audio/03.mp3',art:'art/03.jpg',p:'S-KNOT'},
+ {t:'Static Hearts',h:'E minor  |  90 BPM',d:141.2,src:'audio/04.mp3',art:'art/04.jpg',p:'Vertigo'},
+ {t:'Rain on the Bus',h:'C major  |  78 BPM',d:162.5,src:'audio/05.mp3',art:'art/05.jpg',p:'Docile Body'},
+ {t:'Empty Street (Interlude)',h:'D dorian  |  70 BPM',d:84.8,src:'audio/06.mp3',art:'art/06.jpg',p:'Futility'},
+ {t:'Slow Orbit',h:'G major  |  82 BPM',d:154.7,src:'audio/07.mp3',art:'art/07.jpg',p:'Undestined'},
+ {t:'Goodnight, Again',h:'Bb major  |  74 BPM',d:197.1,src:'audio/08.mp3',art:'art/08.jpg',p:'Globus Sensation'}
 ];
 const $=id=>document.getElementById(id);
 const fmt=s=>{s=Math.max(0,s|0);return (s/60|0)+':'+String(s%60).padStart(2,'0')};
@@ -132,7 +134,7 @@ const fmt=s=>{s=Math.max(0,s|0);return (s/60|0)+':'+String(s%60).padStart(2,'0')
 const list=$('list');
 TRACKS.forEach((tr,i)=>{
   const li=document.createElement('li');li.className='row';li.dataset.i=i;
-  li.innerHTML=`<i class="kn"></i><span class="no"><span class="num">${String(i+1).padStart(2,'0')}</span><span class="bars"><i></i><i></i><i></i></span></span><span class="tt"><b>${tr.t}</b><small>${tr.h}</small></span><span class="du">${fmt(tr.d)}</span>`;
+  li.innerHTML=`<i class="kn"></i><span class="no"><span class="num">${String(i+1).padStart(2,'0')}</span><span class="bars"><i></i><i></i><i></i></span></span><span class="tt"><b>${tr.t}</b><small><span class="pt">${tr.p}</span>  |  ${tr.h}</small></span><span class="du">${fmt(tr.d)}</span>`;
   li.addEventListener('click',()=>{ if(i===idx){toggle();} else {select(i,true);} });
   list.appendChild(li);
 });
@@ -166,7 +168,7 @@ function pause(){audio.pause();playing=false;ui()}
 function toggle(){playing?pause():play()}
 function select(i,autoplay){
   const was=playing||autoplay;audio.pause();
-  idx=(i+TRACKS.length)%TRACKS.length;rewind=1;load(idx);playing=false;ui();
+  idx=(i+TRACKS.length)%TRACKS.length;rewind=1;load(idx);playing=false;ui();swapArt();
   if(was)play();
 }
 function next(){select(idx+1,true)}
@@ -213,39 +215,56 @@ function size(){
   const r=deck.getBoundingClientRect();S=r.width/W;
   cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);
   wire.width=Math.round(innerWidth*dpr);wire.height=Math.round(innerHeight*dpr);
-  const k=S*dpr;if(!spool||Math.abs(k-spoolK)/k>.15)buildSpool(k);
+  const k=S*dpr;if(!spool||Math.abs(k-spoolK)/k>.15){buildSpool(k);spoolIdx=idx}
 }
+/* each track's painting is woven into the thread */
+const ART=TRACKS.map((t,i)=>{const im=new Image();im.decoding='async';im.src=t.art;im.onload=()=>{if(i===idx&&base){spool=spoolFor(i);spoolIdx=i}};return im});
+let base=null,spoolCache={},prevSpool=null,fadeT=0,spoolIdx=-1;
 function buildSpool(k){
-  spoolK=k;const R=rng(7),pad=6,sz=Math.ceil((R1+pad)*2*k);
-  const c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d');
-  x.translate(sz/2,sz/2);x.scale(k,k);
+  spoolK=k;spoolCache={};const R=rng(7),pad=6,sz=Math.ceil((R1+pad)*2*k);
+  const mk=()=>{const c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d');x.translate(sz/2,sz/2);x.scale(k,k);return[c,x]};
   const pitch=5.4,turns=(R1-R0)/pitch,N=Math.ceil(turns*300),pts=[];
   for(let j=0;j<=N;j++){const th=j/N*turns*Math.PI*2,r=R0+pitch*th/(Math.PI*2)+Math.sin(th*3.1+j*.002)*.18;pts.push([Math.cos(th)*r,Math.sin(th)*r])}
-  const pass=(w,col,dash,chunk)=>{
-    x.lineWidth=w;x.lineCap='round';x.lineJoin='round';x.setLineDash(dash||[]);
+  const pass=(x,w,col,chunk)=>{
+    x.lineWidth=w;x.lineCap='round';x.lineJoin='round';
     for(let s=0;s<N;s+=chunk){x.beginPath();x.moveTo(pts[s][0],pts[s][1]);for(let j=s+1;j<=Math.min(N,s+chunk);j++)x.lineTo(pts[j][0],pts[j][1]);x.strokeStyle=typeof col==='function'?col():col;x.stroke()}
   };
-  pass(5.9,'#2a0204',null,400);
-  pass(4.6,()=>{const l=30+R()*10,s=80+R()*10;return`hsl(${355+R()*5},${s}%,${l}%)`},null,50);
-  pass(2.9,()=>{const l=44+R()*10;return`hsl(${357+R()*4},85%,${l}%)`},null,50);
-  pass(1,'rgba(255,170,160,.35)',null,400);
-  x.setLineDash([]);
-  // twist: short slanted strokes across the thread
-  let acc=0;x.beginPath();
+  // grooves between the turns
+  const [uc,ux]=mk();pass(ux,5.9,'#100808',400);
+  // where the thread is
+  const [mc,mx]=mk();pass(mx,4.6,'#fff',400);
+  // light and shadow of each turn, laid over the painting
+  const [sc,sx]=mk();
+  pass(sx,4.6,()=>`rgba(0,0,0,${(.05+R()*.28).toFixed(3)})`,50);
+  pass(sx,1.6,()=>`rgba(255,245,235,${(.05+R()*.1).toFixed(3)})`,50);
+  let acc=0;sx.beginPath();
   for(let j=1;j<=N;j++){const dx=pts[j][0]-pts[j-1][0],dy=pts[j][1]-pts[j-1][1],l=Math.hypot(dx,dy);acc+=l;if(acc<2.6)continue;acc=0;
-    const tx=dx/l,ty=dy/l,nx=-ty,ny=tx,p=pts[j];x.moveTo(p[0]-nx*2.3-tx*1.3,p[1]-ny*2.3-ty*1.3);x.lineTo(p[0]+nx*2.3+tx*1.3,p[1]+ny*2.3+ty*1.3)}
-  x.lineWidth=.7;x.lineCap='butt';x.strokeStyle='rgba(30,0,2,.45)';x.stroke();
-  for(let f=0;f<1400;f++){const j=(R()*N)|0,p=pts[j],a=R()*6.28,l=1+R()*3.5;x.strokeStyle=`rgba(255,${80+R()*90|0},${70+R()*60|0},${.08+R()*.18})`;x.lineWidth=.35;x.beginPath();x.moveTo(p[0],p[1]);x.lineTo(p[0]+Math.cos(a)*l,p[1]+Math.sin(a)*l);x.stroke()}
+    const tx=dx/l,ty=dy/l,nx=-ty,ny=tx,p=pts[j];sx.moveTo(p[0]-nx*2.3-tx*1.3,p[1]-ny*2.3-ty*1.3);sx.lineTo(p[0]+nx*2.3+tx*1.3,p[1]+ny*2.3+ty*1.3)}
+  sx.lineWidth=.7;sx.lineCap='butt';sx.strokeStyle='rgba(0,0,0,.42)';sx.stroke();
+  for(let f=0;f<1400;f++){const j=(R()*N)|0,p=pts[j],a=R()*6.28,l=1+R()*3.5;sx.strokeStyle=`rgba(255,${200+R()*55|0},${190+R()*60|0},${(.05+R()*.12).toFixed(3)})`;sx.lineWidth=.35;sx.beginPath();sx.moveTo(p[0],p[1]);sx.lineTo(p[0]+Math.cos(a)*l,p[1]+Math.sin(a)*l);sx.stroke()}
   // label: the moon from the cover
-  x.save();x.beginPath();x.arc(0,0,R0-3,0,6.283);x.clip();
-  if(labelImg.complete&&labelImg.naturalWidth){x.drawImage(labelImg,-(R0-3),-(R0-3),(R0-3)*2,(R0-3)*2)}else{x.fillStyle='#1c2436';x.fill()}
-  const lv=x.createRadialGradient(0,0,R0*.7,0,0,R0);lv.addColorStop(0,'rgba(0,0,0,0)');lv.addColorStop(1,'rgba(0,0,0,.45)');x.fillStyle=lv;x.fillRect(-R0,-R0,R0*2,R0*2);x.restore();
-  x.strokeStyle='rgba(227,20,31,.6)';x.lineWidth=1;x.beginPath();x.arc(0,0,R0-3,0,6.283);x.stroke();
-  x.fillStyle='rgba(236,232,225,.75)';x.textAlign='center';x.textBaseline='middle';
-  x.font="400 9px Geist,Arial";x.fillText('Y E K T A',0,R0-24);
-  x.font="500 11px 'Clash Display',Geist,Arial";x.fillText('late hours',0,-(R0-26));
-  spool=c;
+  const [lc,lx]=mk();
+  lx.save();lx.beginPath();lx.arc(0,0,R0-3,0,6.283);lx.clip();
+  if(labelImg.complete&&labelImg.naturalWidth){lx.drawImage(labelImg,-(R0-3),-(R0-3),(R0-3)*2,(R0-3)*2)}else{lx.fillStyle='#1c2436';lx.fill()}
+  const lv=lx.createRadialGradient(0,0,R0*.7,0,0,R0);lv.addColorStop(0,'rgba(0,0,0,0)');lv.addColorStop(1,'rgba(0,0,0,.45)');lx.fillStyle=lv;lx.fillRect(-R0,-R0,R0*2,R0*2);lx.restore();
+  lx.strokeStyle='rgba(227,20,31,.6)';lx.lineWidth=1;lx.beginPath();lx.arc(0,0,R0-3,0,6.283);lx.stroke();
+  lx.fillStyle='rgba(236,232,225,.75)';lx.textAlign='center';lx.textBaseline='middle';
+  lx.font="400 9px Geist,Arial";lx.fillText('Y E K T A',0,R0-24);
+  lx.font="500 11px 'Clash Display',Geist,Arial";lx.fillText('late hours',0,-(R0-26));
+  base={sz,uc,mc,sc,lc};spool=spoolFor(idx);
 }
+function spoolFor(i){
+  if(spoolCache[i])return spoolCache[i];
+  const {sz,uc,mc,sc,lc}=base,im=ART[i],ok=im.complete&&im.naturalWidth;
+  const t=document.createElement('canvas');t.width=t.height=sz;const tx=t.getContext('2d');
+  if(ok){const d=2*R1*spoolK,o=(sz-d)/2;tx.drawImage(im,o,o,d,d)}else{tx.fillStyle='#c8141c';tx.fillRect(0,0,sz,sz)}
+  tx.globalCompositeOperation='destination-in';tx.drawImage(mc,0,0);
+  const c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d');
+  x.drawImage(uc,0,0);x.drawImage(t,0,0);x.drawImage(sc,0,0);x.drawImage(lc,0,0);
+  if(ok){const keys=Object.keys(spoolCache);if(keys.length>2)delete spoolCache[keys[0]];spoolCache[i]=c}
+  return c;
+}
+function swapArt(){if(!base||spoolIdx===idx)return;if(spool){prevSpool=spool;fadeT=1}spool=spoolFor(idx);spoolIdx=idx}
 const armTip=a=>({x:PIV.x+Math.cos(a)*L,y:PIV.y+Math.sin(a)*L});
 function armFor(r){const dx=C.x-PIV.x,dy=C.y-PIV.y,d=Math.hypot(dx,dy),base=Math.atan2(dy,dx);let c=(L*L+d*d-r*r)/(2*L*d);c=Math.max(-1,Math.min(1,c));return base-Math.acos(c)}
 function drawDeck(t,p){
@@ -264,7 +283,8 @@ function drawDeck(t,p){
     x.beginPath();x.arc(0,0,rc+1,0,6.283);x.fillStyle='rgba(0,0,0,.55)';x.shadowColor='rgba(0,0,0,.8)';x.shadowBlur=18;x.shadowOffsetY=5;x.fill();x.shadowColor='transparent';
   }
   x.save();x.beginPath();x.arc(0,0,Math.max(R0,rc),0,6.283);x.clip();
-  x.rotate(rot);const sz=spool.width/spoolK;x.drawImage(spool,-sz/2,-sz/2,sz,sz);x.restore();
+  x.rotate(rot);const sz=spool.width/spoolK;x.drawImage(spool,-sz/2,-sz/2,sz,sz);
+  if(prevSpool&&fadeT>0){x.globalAlpha=fadeT;x.drawImage(prevSpool,-sz/2,-sz/2,sz,sz);x.globalAlpha=1}x.restore();
   // static sheen
   if(rc>R0+1){
     x.save();x.beginPath();x.arc(0,0,rc,0,6.283);x.arc(0,0,R0-3,0,6.283,true);x.clip();
@@ -361,6 +381,7 @@ function frame(now){
   else{lvl*=.9;bass*=.9;if(td)td.fill(0)}
   document.documentElement.style.setProperty('--glow',bass.toFixed(3));
   const D=dur(),ps=pos(),p=dragP!=null?dragP:(D?ps/D:0);
+  if(fadeT>0){fadeT=Math.max(0,fadeT-dt*1.6);if(!fadeT)prevSpool=null}
   // spool progress with rewind animation
   const prevV=pVis;pVis+=(p-pVis)*(rewind?.07:.25);if(rewind&&Math.abs(p-pVis)<.002){rewind=0;pVis=p}
   const target=playing&&!loading?Math.PI*2*.5556:(playing&&loading?1.2:0);
