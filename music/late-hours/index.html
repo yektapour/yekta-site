@@ -143,7 +143,7 @@ const rows=[...list.children];
 
 /* ---------- audio ---------- */
 const audio=new Audio();audio.preload='auto';audio.setAttribute('playsinline','');
-let ctx=null,master=null,an=null,td=null,fd=null,idx=0,playing=false,loading=false;
+let ctx=null,master=null,an=null,td=null,fd=null,idx=Math.max(0,Math.min(TRACKS.length-1,(parseInt(location.hash.slice(1),10)||1)-1)),playing=false,loading=false;
 function initAudio(){
   if(ctx)return;
   try{
@@ -402,7 +402,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(size,80)});
-(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>new Promise(r=>{if(labelImg.complete)r();else{labelImg.onload=labelImg.onerror=r}})).then(()=>{size();ui();load(0);requestAnimationFrame(frame)});
+(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>new Promise(r=>{if(labelImg.complete)r();else{labelImg.onload=labelImg.onerror=r}})).then(()=>{size();ui();load(idx);requestAnimationFrame(frame)});
 })();
 </script>
 </body>
