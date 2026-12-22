@@ -60,6 +60,7 @@ Process name: overthink(paint)ing
 - [CHECKMEME Meme Maker](https://yektapour.com/tools/checkmeme-meme-maker/): Make your own CHECKMEME meme. Pick one or two characters from the painting, write their lines, and download a PNG or an animated GIF. Free, runs in your browser.
 
 ## Articles
+- [Every Wall Is a Floor: A Room With No Outside](https://yektapour.com/articles/every-wall-is-a-floor/): On a painting of one room, one man and four gravities, and why there is no safe place to look at it from.
 - [Bearer: What the Body Carries](https://yektapour.com/articles/bearer/): On a painting of a man suspended in empty space, wrapped in a red thread that was never his to hold.
 - [Docile Body: The Box and the Way Out](https://yektapour.com/articles/docile-body/): On a painting about a man who has lived in a box for so long that his body has taken its shape, and what it costs to step outside.
 - [CHECKMEME | The Move: A Painting That Talks Back](https://yektapour.com/articles/checkmeme/): An interactive meme for The Memes by 6529: a game of chess where every piece is a meme, and every piece talks back.
