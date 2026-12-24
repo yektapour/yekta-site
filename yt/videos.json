@@ -2,6 +2,16 @@
  "channel": "UCZEsguNUORbpBVoxmewQizg",
  "items": [
   {
+   "id": "xLnd8eraNIs",
+   "title": "I'm the Cockroach. Hear Me Out.",
+   "published": "2026-12-24T08:48:40+00:00",
+   "short": false,
+   "vtab": true,
+   "checked": 1,
+   "live": false,
+   "livechk": 1
+  },
+  {
    "id": "kZHF4trNU5I",
    "title": "It Was Only a Tattoo. Then It Moved.  #art",
    "published": "2026-12-22T22:16:53+00:00",
@@ -16,7 +26,7 @@
    "title": "I Hid a Skull in This Painting. Did You Find It?",
    "published": "2026-12-22T07:14:40+00:00",
    "short": false,
-   "vtab": true,
+   "vtab": false,
    "checked": 1,
    "live": false,
    "livechk": 1
