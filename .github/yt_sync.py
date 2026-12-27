@@ -1,13 +1,19 @@
 """Keeps yt/videos.json and yt/thumbs/ in step with the YouTube channel. Runs on GitHub every hour.
 New uploads are added (newest first), videos removed from the channel feed stay listed unless they are gone from YouTube."""
-import json, os, re, sys, urllib.request, xml.etree.ElementTree as ET
+import json, os, re, sys, time, urllib.error, urllib.request, xml.etree.ElementTree as ET
 HANDLE = 'yektapour'
 OUT = 'yt'
 UA = {'User-Agent': 'Mozilla/5.0 (compatible; yektapour-site-sync)', 'Accept-Language': 'en'}
 def get(url, binary=False):
     req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=30) as r:
-        data = r.read()
+    for wait in (5, 20, 60, 0):  # YouTube answers 503 now and then: wait and ask again
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                data = r.read()
+            break
+        except (urllib.error.URLError, TimeoutError) as e:
+            if not wait or (isinstance(e, urllib.error.HTTPError) and e.code < 500 and e.code != 429): raise
+            print('retry in', wait, 's:', e); time.sleep(wait)
     return data if binary else data.decode('utf8', 'replace')
 os.makedirs(f'{OUT}/thumbs', exist_ok=True)
 path = f'{OUT}/videos.json'
