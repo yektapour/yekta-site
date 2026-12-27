@@ -56,7 +56,7 @@ Process name: overthink(paint)ing
 - [An Image, Listened To](https://yektapour.com/interactive/an-image-listened-to/): An interactive work that takes any image and turns it into sound and film, by looking at it the way a person does.
 
 ## Tools
-- [Yekta Light](https://yektapour.com/tools/yekta-light/): The 3D light color picker for painters. Light a posable 3D figure and pick the exact color the light creates. Free, runs in your browser.
+- [Yekta Sitter](https://yektapour.com/tools/yekta-sitter/): A 3D sitter for painters. Pose a fully rigged figure, shape its face and hair, light it like a studio, and study it as gesture, skeleton, planes and values. Free, runs in your browser.
 - [CHECKMEME Meme Maker](https://yektapour.com/tools/checkmeme-meme-maker/): Make your own CHECKMEME meme. Pick one or two characters from the painting, write their lines, and download a PNG or an animated GIF. Free, runs in your browser.
 
 ## Articles

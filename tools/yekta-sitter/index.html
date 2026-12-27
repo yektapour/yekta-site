@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.goatcounter.com; font-src 'self'; media-src 'self' blob:; connect-src 'self' blob: data: https://*.goatcounter.com; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="color-scheme" content="dark">
+<title>Yekta Sitter | Free 3D pose, face and light reference for painters</title>
+<meta name="description" content="Pose a fully rigged 3D figure, shape its face and hair, light it like a studio, and study it as gesture, skeleton, planes and values. Free, in your browser, by YEKTA.">
+<link rel="canonical" href="https://yektapour.com/tools/yekta-sitter/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="YEKTA">
+<meta property="og:url" content="https://yektapour.com/tools/yekta-sitter/">
+<meta property="og:title" content="Yekta Sitter | Free 3D pose, face and light reference for painters">
+<meta property="og:description" content="Pose a fully rigged 3D figure, shape its face and hair, light it like a studio, and study it as gesture, skeleton, planes and values. Free, in your browser, by YEKTA.">
+<meta property="og:image" content="https://yektapour.com/og/card-tool-yekta-sitter.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Yekta Sitter, a 3D pose, face and light reference for painters">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yektapour.com/og/card-tool-yekta-sitter.jpg">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","@id":"https://yektapour.com/tools/yekta-sitter/#app","name":"Yekta Sitter","description":"Pose a fully rigged 3D figure, shape its face and hair, light it like a studio, and study it as gesture, skeleton, planes and values. Free, in your browser, by YEKTA.","applicationCategory":"DesignApplication","operatingSystem":"Any (web browser)","browserRequirements":"Requires WebGL 2","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://yektapour.com/img/tools/yekta-sitter-cover-960.webp","url":"https://yektapour.com/tools/yekta-sitter/","author":{"@id":"https://yektapour.com/#yekta"}},{"@type":"Person","@id":"https://yektapour.com/#yekta","name":"YEKTA","alternateName":"Hossein Yektapour","url":"https://yektapour.com/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"YEKTA","item":"https://yektapour.com/"},{"@type":"ListItem","position":2,"name":"Tools","item":"https://yektapour.com/tools/"},{"@type":"ListItem","position":3,"name":"Yekta Sitter","item":"https://yektapour.com/tools/yekta-sitter/"}]}]}</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e0d0c">
+<link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+<link rel="preload" href="./assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+<main id="stage" aria-label="Studio">
+  <canvas id="gl"></canvas>
+  <img id="ref" alt="" hidden>
+  <canvas id="ov" aria-label="Figure. Drag a joint to pose, drag empty space to orbit."></canvas>
+  <header><a class="logo" href="/tools/" aria-label="Back to all tools"><b>YEKTA</b><span>sitter</span></a></header>
+  <nav id="tools" aria-label="View tools"></nav>
+  <div id="tip" role="status"></div>
+  <div id="timer" hidden></div>
+  <div id="stages" role="radiogroup" aria-label="Study stage"></div>
+</main>
+<aside id="panel"><div id="tabs" role="tablist"></div><div id="body"></div><div id="colour" role="region" aria-label="Colour"></div></aside>
+<div id="load"><div><h1>Yekta Sitter</h1><p>A sitter who never gets tired.</p><div class="bar"><i></i></div><small id="lmsg">Setting up the studio</small></div></div>
+<dialog id="dlg"></dialog>
+<input type="file" id="file" hidden>
+<video id="cam" playsinline muted hidden></video>
+<noscript>This tool needs JavaScript and WebGL 2.</noscript>
+<script type="module" src="./js/main.js"></script>
+<script data-goatcounter="https://yektapour.goatcounter.com/count" async src="/gc.js"></script>
+</body>
+</html>
