@@ -40,7 +40,7 @@ const basis = (x, y) => { x = x.clone().normalize(); const z = x.clone().cross(y
 export async function poseFromImage(canvas, rig) {
   const res = (await task('pose')).detect(canvas); if (!res.worldLandmarks?.length) return null;
   const P = res.worldLandmarks[0].map(p => new V(p.x, -p.y, -p.z)), L2 = res.landmarks[0], vis = i => (L2[i].visibility ?? 1), mid = (a, b) => P[a].clone().add(P[b]).multiplyScalar(.5), dir = (a, b) => P[b].clone().sub(P[a]).normalize();
-  const f = rig.f, keep = rig.get(), gq = f.group.getWorldQuaternion(new Q()); f.group.quaternion.identity(); rig.set({ q: {}, p: [0, 0, 0] }, true);
+  rig.free = true; const f = rig.f, keep = rig.get(), gq = f.group.getWorldQuaternion(new Q()); f.group.quaternion.identity(); rig.set({ q: {}, p: [0, 0, 0] }, true);
   const setW = (j, w) => { rig.setQ(j, rig.parentQ(j).invert().multiply(w)); rig.update(); };
   const up = mid(11, 12).sub(mid(23, 24)).normalize(), root = basis(dir(24, 23), up), chest = basis(dir(12, 11), up), rel = root.clone().invert().multiply(chest);
   setW('pelvis', root); const half = new Q().slerp(rel, .5); rig.setQ('waist', half); rig.setQ('chest', half); rig.update();
@@ -63,5 +63,5 @@ export async function poseFromImage(canvas, rig) {
     const { k, d: rd } = rig.handAxes(s), side = d(5, 17), fw = d(0, 9), A = (x, y) => new THREE.Matrix4().makeBasis(x.clone().addScaledVector(y, -x.dot(y)).normalize(), y, x.clone().addScaledVector(y, -x.dot(y)).normalize().cross(y)); const q = new Q().setFromRotationMatrix(A(side, fw)).multiply(new Q().setFromRotationMatrix(A(k, rd)).invert()); const wq = rig.parentQ('hand' + s).invert().multiply(q); if (2 * Math.acos(clamp(Math.abs(wq.w), 0, 1)) < 2) { // share pronation with the forearm
       const e = 'elbow' + s, ax = rig.rest('wrist.' + s).sub(rig.rest('lowerarm01.' + s)).normalize(), t = ax.x * wq.x + ax.y * wq.y + ax.z * wq.z, tw = new Q(ax.x * t, ax.y * t, ax.z * t, wq.w).normalize(); rig.setQ(e, rig.getQ(e).multiply(tw)); rig.update(); setW('hand' + s, q); }
   });
-  const out = rig.get(); f.group.quaternion.copy(gq); rig.set(keep, true); return { pose: out, face };
+  rig.free = false; rig.settle(); const out = rig.get(); f.group.quaternion.copy(gq); rig.set(keep, true); return { pose: out, face };
 }

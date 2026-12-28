@@ -1,6 +1,7 @@
 // Posing: logical joints over the anatomical rig, twist spread along the forearm and thigh,
 // shoulder girdle that follows the arm, analytic limb IK and pinned hands and feet.
 import * as THREE from '../assets/vendor/three.module.min.js';
+import { Limits, fingerBend, thumbBend, kind } from './limits.js';
 const V = THREE.Vector3, Q = THREE.Quaternion, rad = Math.PI / 180, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const v = () => new V(), I = new Q();
 
@@ -22,8 +23,10 @@ export const HANDLES = { head: ['head', 'Head'], neck: ['neck02', 'Neck'], chest
   clavicleL: ['upperarm01.L', 'Left shoulder'], clavicleR: ['upperarm01.R', 'Right shoulder'], elbowL: ['lowerarm01.L', 'Left elbow'], elbowR: ['lowerarm01.R', 'Right elbow'], handL: ['wrist.L', 'Left hand'], handR: ['wrist.R', 'Right hand'],
   thighL: ['upperleg01.L', 'Left hip'], thighR: ['upperleg01.R', 'Right hip'], kneeL: ['lowerleg01.L', 'Left knee'], kneeR: ['lowerleg01.R', 'Right knee'], footL: ['foot.L', 'Left foot'], footR: ['foot.R', 'Right foot'], toesL: ['toe2-1.L', 'Left toes'], toesR: ['toe2-1.R', 'Right toes'] };
 
+for (const s of 'LR') ['thumb', 'index finger', 'middle finger', 'ring finger', 'little finger'].forEach((n, i) => { HANDLES[`finger${i + 1}${s}`] = [`finger${i + 1}-3.${s}`, (s === 'L' ? 'Left ' : 'Right ') + n]; });
+
 export const HAND_POSES = {
-  relaxed: { label: 'Relaxed', c: [.30, .16, .22, .27, .32], s: .08, t: .2 }, open: { label: 'Open', c: [0, 0, 0, 0, 0], s: .2, t: 0 }, splay: { label: 'Splayed', c: [-.1, -.08, -.08, -.08, -.08], s: 1, t: -.3 },
+  relaxed: { label: 'Relaxed', c: [.30, .16, .22, .27, .32], s: .08, t: .2 }, open: { label: 'Open', c: [0, -.08, -.08, -.08, -.08], s: .2, t: 0 }, splay: { label: 'Splayed', c: [-.1, -.12, -.12, -.12, -.12], s: 1, t: -.3 },
   fist: { label: 'Fist', c: [.75, .98, 1, 1, 1], s: 0, t: .8 }, point: { label: 'Pointing', c: [.65, 0, .92, .97, 1], s: 0, t: .7 }, brush: { label: 'Holding a brush', c: [.42, .42, .52, .66, .74], s: 0, t: .75 },
   pinch: { label: 'Pinch', c: [.46, .52, .36, .26, .2], s: .1, t: .85 }, claw: { label: 'Tense claw', c: [.4, .5, .5, .52, .55], s: .8, t: .1 }, cup: { label: 'Cupped', c: [.25, .32, .34, .36, .38], s: -.1, t: .55 }, grip: { label: 'Gripping', c: [.55, .62, .66, .7, .74], s: 0, t: .8 }
 };
@@ -46,43 +49,80 @@ export class Rig {
     } else if (j.startsWith('toes')) { const s = j.slice(-1); for (let i = 1; i < 6; i++) this.bone(`toe${i}-1.${s}`).quaternion.copy(q); }
     else { const n = J.b.length, p = I.clone().slerp(q, 1 / n); for (const b of J.b) this.bone(b).quaternion.copy(p); }
   }
+  // ---- the body's own rules: everything that moves a joint goes through put() ----
+  get anat() { const p = this.f.heads, d = this.f.data.index, k = ['wrist.L', 'lowerarm01.L', 'foot.L', 'lowerleg01.L'].map(n => p[d[n]].x + p[d[n]].y * 3 + p[d[n]].z * 7).join(); if (this._ak !== k) { this._ak = k; this._an = new Limits(this); } return this._an; }
+  clav(j) { return j.startsWith('arm') ? this.getQ('clavicle' + j.slice(-1)) : null; }
+  put(j, q) { this.setQ(j, this.free ? q : this.anat.clamp(j, q, this.flex, this.slack?.[j], this.clav(j))); }
+  // remember how far a pose already goes past the range, so touching it never makes it jump
+  ease() { this.update(); const s = this.slack = {}; for (const j in JOINTS) if (j !== 'pelvis') s[j] = this.anat.slack(j, this.getQ(j), this.flex, this.clav(j)); }
+  align(s, arm) { const a = (arm ? 'arm' : 'thigh') + s, b = (arm ? 'elbow' : 'knee') + s, [p, q] = this.anat.align(b, this.getQ(a), this.getQ(b)); this.setQ(a, p); this.setQ(b, q); }
+  // a joint led to a world orientation: what it cannot do itself passes to the bone above, as in life
+  putWorld(j, q) {
+    const s = j.slice(-1), k = kind(j); if (k === 'hand' && !this.free) { const e = 'elbow' + s, a = this.rest('wrist.' + s).sub(this.rest('lowerarm01.' + s)).normalize(), h = this.parentQ(j).invert().multiply(q); if (h.w < 0) h.set(-h.x, -h.y, -h.z, -h.w); const d = a.x * h.x + a.y * h.y + a.z * h.z, t = new Q(a.x * d, a.y * d, a.z * d, h.w); if (t.lengthSq() > 1e-6) { this.put(e, this.getQ(e).multiply(t.normalize())); this.update(); } }
+    this.setQ(j, this.parentQ(j).invert().multiply(q)); if ((k === 'elbow' || k === 'knee') && !this.free) { this.align(s, k === 'elbow'); const u = (k === 'elbow' ? 'arm' : 'thigh') + s; this.put(u, this.getQ(u)); } this.put(j, this.getQ(j)); if (k === 'clavicle') this.put('arm' + s, this.getQ('arm' + s)); this.update();
+  }
+  // bring a whole pose inside what a body can do
+  settle(flex = 'dancer') {
+    const f = this.flex, sl = this.slack; this.flex = flex; this.slack = null; this.update(); for (const s of 'LR') { this.align(s, true); this.align(s, false); }
+    for (const s of 'LR') { // a correction in one bone is taken up by its neighbour, so the pose keeps its shape
+      const T = this.getQ('clavicle' + s).multiply(this.getQ('arm' + s)); this.put('clavicle' + s, this.getQ('clavicle' + s)); this.setQ('arm' + s, this.getQ('clavicle' + s).invert().multiply(T)); this.update(); this.putWorld('hand' + s, this.worldQ('wrist.' + s));
+    }
+    const S = this.getQ('waist').multiply(this.getQ('chest')); this.put('waist', this.getQ('waist')); this.setQ('chest', this.getQ('waist').invert().multiply(S));
+    for (const j in JOINTS) if (j !== 'pelvis') this.put(j, this.getQ(j)); this.update(); this.flex = f; this.slack = sl;
+  }
+  // the movements of a joint in degrees, for the panel
+  dials(j) {
+    const c = this.anat.read(j, this.getQ(j), this.clav(j)), r = this.anat.range(kind(j), c, this.flex), k = kind(j); return this.anat.dials(j).map((label, i) => label && { label, i, v: c[i], min: k === 'arm' && i === 2 ? -80 : Math.round(r[i][0]), max: k === 'arm' && i === 2 ? 150 : Math.round(r[i][1]) }).filter(Boolean);
+  }
+  dial(j, c) { const q = this.anat.build(j, this.anat.clampC(j, c, this.flex, this.slack?.[j]), this.clav(j)); this.setQ(j, q); this.update(); }
+  coords(j) { return this.anat.read(j, this.getQ(j), this.clav(j)); }
   // rotate a joint by a world-space delta
-  turn(j, dq) { const p = this.parentQ(j), pi = p.clone().invert(); this.setQ(j, pi.multiply(dq).multiply(p).multiply(this.getQ(j))); this.update(); }
+  turn(j, dq) { const p = this.parentQ(j), pi = p.clone().invert(); this.put(j, pi.multiply(dq).multiply(p).multiply(this.getQ(j))); this.update(); }
   aim(j, from, to) { const a = from.clone().normalize(), b = to.clone().normalize(); if (a.lengthSq() && b.lengthSq()) this.turn(j, new Q().setFromUnitVectors(a, b)); }
   // the collarbone lifts and swings with the arm, about a third of the way
   girdle(s) { const d = this.pos('lowerarm01.' + s).sub(this.pos('upperarm01.' + s)).normalize(), q = new Q(); this.bone('spine01').getWorldQuaternion(q); d.applyQuaternion(q.invert()); const k = clamp((Math.asin(clamp(d.y, -1, 1)) + .15) / 1.6, 0, 1), sg = s === 'L' ? 1 : -1; return new Q().setFromEuler(new THREE.Euler(0, -sg * clamp(d.z, -.5, 1) * 13 * rad, sg * k * 26 * rad)); }
-  limb(j1, j2, end, target, poleHint, opts = {}) {
-    const A = this.pos(JOINTS[j1].b[0]), B = this.pos(JOINTS[j2].b[0]), C = this.pos(end), a = A.distanceTo(B), b = B.distanceTo(C), t = target.clone().sub(A); let L = t.length(); const mx = (a + b) * .9985, mn = Math.abs(a - b) + .16 * Math.min(a, b);
-    L = clamp(L, mn, mx); t.normalize(); let pole = B.clone().sub(A); const ac = C.clone().sub(A).normalize(); pole.addScaledVector(ac, -pole.dot(ac));
-    // carry the current bend direction along with the new aim
-    if (pole.length() < .012 * (a + b)) pole = poleHint.clone(); else { pole.normalize(); if (poleHint && pole.dot(poleHint) < -.2 && opts.knee) pole.copy(poleHint); }
-    pole.applyQuaternion(new Q().setFromUnitVectors(ac, t)); if (opts.pole) pole.copy(opts.pole); pole.addScaledVector(t, -pole.dot(t)).normalize();
-    const c = clamp((a * a + L * L - b * b) / (2 * a * L), -1, 1), sn = Math.sqrt(1 - c * c), B2 = A.clone().addScaledVector(t, c * a).addScaledVector(pole, sn * a), C2 = A.clone().addScaledVector(t, L);
-    this.aim(j1, B.sub(A), B2.clone().sub(A)); const B3 = this.pos(JOINTS[j2].b[0]), C3 = this.pos(end); this.aim(j2, C3.sub(B3), C2.sub(B3));
+  // Two bones reach a point: the hinge opens or closes to the right length, then the ball joint aims the whole limb.
+  // The elbow or knee keeps its own plane, so it can never bend the wrong way.
+  limb(j1, j2, end, target, pole) {
+    const A = this.pos(JOINTS[j1].b[0]), a = A.distanceTo(this.pos(JOINTS[j2].b[0])), b = this.pos(JOINTS[j2].b[0]).distanceTo(this.pos(end)), t = target.clone().sub(A), L = clamp(t.length(), Math.abs(a - b) + .01, (a + b) * .9995); t.normalize();
+    for (let i = 0; i < 10; i++) {
+      const B = this.pos(JOINTS[j2].b[0]), C = this.pos(end), now = Math.acos(clamp(B.clone().sub(A).normalize().dot(C.clone().sub(B).normalize()), -1, 1)), want = Math.acos(clamp((L * L - a * a - b * b) / (2 * a * b), -1, 1)), c = this.coords(j2); if (i || Math.abs(c[2]) < 4) c[2] = 0; else c[2] *= .5; c[0] = i ? c[0] + (want - now) / rad : want / rad;
+      this.setQ(j2, this.anat.build(j2, this.free ? c : this.anat.clampC(j2, c, this.flex, this.slack?.[j2]))); this.update(); this.aim(j1, this.pos(end).sub(A), t);
+      if (pole && i < 4) { const e = this.pos(JOINTS[j2].b[0]).sub(A), p = pole.clone(); e.addScaledVector(t, -e.dot(t)); p.addScaledVector(t, -p.dot(t)); if (e.length() > .004 && p.length() > .004) { e.normalize(); p.normalize(); this.turn(j1, new Q().setFromAxisAngle(t, Math.atan2(e.clone().cross(p).dot(t), e.dot(p)))); } }
+      else if (this.pos(end).distanceTo(A.clone().addScaledVector(t, L)) < .0006) break;
+    }
   }
-  poleHint(kind, s) { const q = new Q(); this.bone(kind === 'leg' ? 'root' : 'spine01').getWorldQuaternion(q); return (kind === 'leg' ? new V(s === 'L' ? .15 : -.15, 0, 1) : new V(s === 'L' ? .35 : -.35, -.4, -1)).normalize().applyQuaternion(q); }
+  // foot on the floor: past the ankle's range the heel comes up and the ball stays down
+  plant(s, p, q) {
+    const n = 'foot.' + s, r = this.rest('toe2-1.' + s).sub(this.rest(n)), go = P => { this.limb('thigh' + s, 'knee' + s, n, P); this.putWorld('foot' + s, q); }; go(p); if (this.free) return; const ball = r.clone().applyQuaternion(q).add(p);
+    if (this.worldQ(n).angleTo(q) > .02 && r.clone().applyQuaternion(this.worldQ(n)).y < r.clone().applyQuaternion(q).y - .002) { for (let i = 0; i < 7; i++) go(ball.clone().sub(r.clone().applyQuaternion(this.worldQ(n)))); this.put('toes' + s, this.worldQ(n).invert().multiply(q)); this.update(); }
+  }
   worldQ(n) { return this.bone(n).getWorldQuaternion(new Q()); }
   setWorldQ(n, q) { const b = this.bone(n), p = new Q(); b.parent.getWorldQuaternion(p); b.quaternion.copy(p.invert().multiply(q)); this.update(); }
   hold() { const h = {}; for (const k in this.pins) if (this.pins[k]) { const s = k.slice(-1), n = (k.startsWith('foot') ? 'foot.' : 'wrist.') + s; h[k] = { p: this.pos(n), q: this.worldQ(n), n, s }; } return h; }
-  restore(h, skip) { for (const k in h) { if (k === skip) continue; const { p, q, n, s } = h[k]; k.startsWith('foot') ? this.limb('thigh' + s, 'knee' + s, n, p, this.poleHint('leg', s), { knee: true }) : this.limb('arm' + s, 'elbow' + s, n, p, this.poleHint('arm', s)); this.setWorldQ(n, q); } }
+  restore(h, skip) { for (const k in h) { if (k === skip) continue; const { p, q, n, s } = h[k]; if (k.startsWith('foot')) this.plant(s, p, q); else { this.limb('arm' + s, 'elbow' + s, n, p); this.putWorld('hand' + s, q); } } }
   // ---- dragging: always solved from the pose the drag started with, so it never drifts ----
-  begin(h) { this.update(); this.drag = { h, pose: this.get(), hold: this.hold(), start: this.pos(HANDLES[h][0]) }; }
+  begin(h) { this.ease(); this.drag = { h, pose: this.get(), hands: structuredClone(this.hands), hold: this.hold(), start: this.pos(HANDLES[h][0]) }; }
   move(target) {
     const { h, pose, hold, start } = this.drag; this.set(pose, true); const s = h.slice(-1), T = target.clone();
+    if (h.startsWith('finger')) return this.moveFinger(+h[6], s, T);
     if (h === 'pelvis') { const d = T.clone().sub(start), g = this.f.group.getWorldQuaternion(new Q()).invert(); this.f.root.position.add(d.applyQuaternion(g)); this.update(); this.restore(hold); }
     else if (h.startsWith('hand')) {
       const reach = () => { const A = this.pos('upperarm01.' + s), l = A.distanceTo(this.pos('lowerarm01.' + s)) + this.pos('lowerarm01.' + s).distanceTo(this.pos('wrist.' + s)); return A.distanceTo(T) / l; };
-      const g0 = this.girdle(s); this.limb('arm' + s, 'elbow' + s, 'wrist.' + s, T, this.poleHint('arm', s)); this.follow(s, g0);
+      const g0 = this.girdle(s); this.limb('arm' + s, 'elbow' + s, 'wrist.' + s, T); this.follow(s, g0);
       for (let i = 0; i < 4 && reach() > .985; i++) for (const [j, w] of [['chest', .22], ['waist', .22]]) { const P = this.pos(JOINTS[j].b[0]), A = this.pos('upperarm01.' + s), q = new Q().setFromUnitVectors(A.clone().sub(P).normalize(), T.clone().sub(P).normalize()); this.turn(j, I.clone().slerp(q, w * clamp((reach() - .95) * 3, .1, 1))); }
-      this.limb('arm' + s, 'elbow' + s, 'wrist.' + s, T, this.poleHint('arm', s)); this.restore(hold, h);
+      this.limb('arm' + s, 'elbow' + s, 'wrist.' + s, T); this.restore(hold, h);
     }
-    else if (h.startsWith('foot')) { const q = this.worldQ('foot.' + s); this.limb('thigh' + s, 'knee' + s, 'foot.' + s, T, this.poleHint('leg', s), { knee: true }); this.setWorldQ('foot.' + s, q); }
+    else if (h.startsWith('foot')) { // near the floor the sole stays level; once the leg swings free the foot goes with the shin
+      const q = this.worldQ('foot.' + s), own = this.getQ('foot' + s), up = clamp((T.distanceTo(start) - .06) / .3, 0, 1); this.limb('thigh' + s, 'knee' + s, 'foot.' + s, T); this.putWorld('foot' + s, q.slerp(this.parentQ('foot' + s).multiply(own), up));
+      for (const k in hold) if (k !== h && k.startsWith('foot')) this.restore({ [k]: hold[k] });
+    }
     else if (h.startsWith('elbow') || h.startsWith('knee')) {
       const arm = h.startsWith('elbow'), j1 = (arm ? 'arm' : 'thigh') + s, end = (arm ? 'wrist.' : 'foot.') + s, k = (arm ? 'hand' : 'foot') + s, A = this.pos(JOINTS[j1].b[0]);
-      if (hold[k]) { const C = this.pos(end), q = this.worldQ(end), ax = C.clone().sub(A).normalize(), p = T.clone().sub(A); p.addScaledVector(ax, -p.dot(ax)); if (p.length() > .01) { this.limb(j1, h, end, C, p, { pole: p.normalize() }); this.setWorldQ(end, q); } }
-      else { const g0 = arm && this.girdle(s); this.aim(j1, this.pos(HANDLES[h][0]).sub(A), T.clone().sub(A)); if (arm) this.follow(s, g0); }
+      if (hold[k]) { const C = this.pos(end), q = this.worldQ(end), ax = C.clone().sub(A).normalize(), p = T.clone().sub(A); p.addScaledVector(ax, -p.dot(ax)); if (p.length() > .01) { this.limb(j1, h, end, C, p); arm ? this.putWorld(k, q) : this.plant(s, C, q); } }
+      else { const g0 = arm && this.girdle(s), hang = this.worldQ('lowerleg01.' + s).multiply(this.bone('lowerleg02.' + s).quaternion); this.aim(j1, this.pos(HANDLES[h][0]).sub(A), T.clone().sub(A)); if (arm) this.follow(s, g0); else this.putWorld(h, hang); } // a lifted knee lets the shin hang
     }
-    else if (h.startsWith('clavicle')) { const A = this.pos('clavicle.' + s); this.aim(h, this.pos('upperarm01.' + s).sub(A), T.sub(A)); this.restore(hold); }
+    else if (h.startsWith('clavicle')) { const A = this.pos('clavicle.' + s); this.aim(h, this.pos('upperarm01.' + s).sub(A), T.sub(A)); this.put('arm' + s, this.getQ('arm' + s)); this.restore(hold); }
     else if (h.startsWith('thigh')) { const A = this.pos('root').add(this.pos('upperleg01.' + (s === 'L' ? 'R' : 'L'))).multiplyScalar(.5); this.aim('pelvis', this.pos('upperleg01.' + s).sub(A), T.sub(A)); this.restore(hold); }
     else if (h.startsWith('toes')) { const A = this.pos('foot.' + s); this.aim('foot' + s, this.pos('toe2-1.' + s).sub(A), T.sub(A)); }
     else { // spine, neck, head: bend the segment below the point you hold
@@ -91,20 +131,26 @@ export class Rig {
     }
     this.update();
   }
-  follow(s, g0) { const g = this.girdle(s), e = this.worldQ('upperarm01.' + s), c = this.bone('clavicle.' + s); c.quaternion.copy(g.multiply(g0.invert()).multiply(c.quaternion)); this.update(); const j = 'arm' + s, w = this.parentQ(j).invert().multiply(e).multiply(this.bone('upperarm02.' + s).quaternion); this.setQ(j, w); this.update(); }
+  follow(s, g0) { const g = this.girdle(s), e = this.worldQ('upperarm01.' + s), c = 'clavicle' + s; this.put(c, g.multiply(g0.invert()).multiply(this.getQ(c))); this.update(); const j = 'arm' + s, w = this.parentQ(j).invert().multiply(e).multiply(this.bone('upperarm02.' + s).quaternion); this.put(j, w); this.update(); }
   headTip() { return new V(0, .16, .02).applyQuaternion(this.worldQ('head')).add(this.pos('head')); }
-  end() { this.drag = null; }
+  end() { this.drag = null; this.slack = null; }
+  cancel() { if (!this.drag) return; this.hands = this.drag.hands; this.set(this.drag.pose, true); this.end(); }
   // ---- hands ----
   handAxes(s) { const f = this.f, R = n => this.rest(n + '.' + s), k = R('finger5-1').sub(R('finger2-1')).normalize(), d = R('finger3-1').sub(R('wrist')).normalize(), n = d.clone().cross(k).normalize(); if (n.dot(R('finger1-2').sub(R('finger3-1'))) < 0) n.negate(); return { k, d, n }; }
-  applyHand(s) {
-    const H = this.hands[s], { k, n } = this.handAxes(s), F = [0, 0, 0].map(v);
-    for (let i = 1; i <= 5; i++) for (let j = 1; j <= 3; j++) {
-      const b = `finger${i}-${j}.${s}`, ix = this.f.data.index[b], dir = this.f.tails[ix].clone().sub(this.f.heads[ix]).normalize(), c = H.c[i - 1], q = new Q();
-      if (i === 1) { const ax = dir.clone().cross(n.clone().multiplyScalar(.45).add(k.clone().multiplyScalar(.9)).normalize()).normalize(); q.setFromAxisAngle(ax, c * [18, 42, 62][j - 1] * rad); if (j === 1) q.premultiply(new Q().setFromAxisAngle(dir.clone().cross(n).normalize(), H.t * 34 * rad)); }
-      else { q.setFromAxisAngle(dir.clone().cross(n).normalize(), c * [78, 96, 62][j - 1] * rad); if (j === 1) q.premultiply(new Q().setFromAxisAngle(dir.clone().cross(k).normalize(), (i - 3) * H.s * 11 * rad * (1 - clamp(c, 0, 1)))); }
+  applyHand(s) { const X = this.handAxes(s); for (let i = 1; i <= 5; i++) this.applyFinger(i, s, X); this.update(); }
+  applyFinger(i, s, { k, n }) {
+    const H = this.hands[s], F = i === 1 ? thumbBend(H) : fingerBend(i, H); for (let j = 1; j <= 3; j++) {
+      const b = `finger${i}-${j}.${s}`, ix = this.f.data.index[b], dir = this.f.tails[ix].clone().sub(this.f.heads[ix]).normalize(), q = new Q();
+      if (i === 1) { q.setFromAxisAngle(dir.clone().cross(n.clone().multiplyScalar(.45).add(k.clone().multiplyScalar(.9)).normalize()).normalize(), F.b[j - 1] * rad); if (j === 1) q.premultiply(new Q().setFromAxisAngle(dir.clone().cross(n).normalize(), F.t * rad)).premultiply(new Q().setFromAxisAngle(dir.clone().cross(k).normalize(), -F.s * rad)); }
+      else { q.setFromAxisAngle(dir.clone().cross(n).normalize(), F.b[j - 1] * rad); if (j === 1) q.premultiply(new Q().setFromAxisAngle(dir.clone().cross(k).normalize(), F.s * rad)); }
       this.bone(b).quaternion.copy(q);
     }
-    this.update();
+  }
+  // a finger led by its last joint: knuckle, curl and spread find the nearest place a finger can really be
+  moveFinger(i, s, T) {
+    const H = this.hands[s] = structuredClone(this.drag.hands[s]), X = this.handAxes(s), b = this.bone(`finger${i}-1.${s}`), e = `finger${i}-3.${s}`; H.m ||= [0, 0, 0, 0, 0]; H.a ||= [0, 0, 0, 0, 0]; const th = i === 1, x = [H.c[i - 1], th ? H.t : H.m[i - 1], H.a[i - 1]], x0 = [...x], lo = [-.2, th ? -.5 : -70, th ? -12 : -25], hi = [1, th ? 1.2 : 70, th ? 26 : 25], st = [.3, th ? .4 : 30, 10];
+    const cost = y => { H.c[i - 1] = y[0]; if (th) H.t = y[1]; else H.m[i - 1] = y[1]; H.a[i - 1] = y[2]; this.applyFinger(i, s, X); b.updateWorldMatrix(false, true); return this.pos(e).distanceToSquared(T) * 1e4 + y.reduce((t, v, k) => t + ((v - x0[k]) / (hi[k] - lo[k])) ** 2, 0) * .03; };
+    let c = cost(x); for (let n = 0; n < 11; n++) { for (let k = 0; k < 3; k++) for (const d of [st[k], -st[k]]) { const y = [...x]; y[k] = clamp(y[k] + d, lo[k], hi[k]); const v = cost(y); if (v < c) { c = v; x.splice(0, 3, ...y); break; } } if (n > 1) st.forEach((_, k) => { st[k] *= .62; }); } cost(x); this.update();
   }
   // turn the thigh about its own length until the kneecap looks where the knee bends
   faceKnee(s, dir) { const j = 'thigh' + s, a = this.pos('lowerleg01.' + s).sub(this.pos('upperleg01.' + s)).normalize(), f = new V(0, 0, 1).applyQuaternion(this.worldQ('lowerleg01.' + s)), d = dir.clone(); f.addScaledVector(a, -f.dot(a)).normalize(); d.addScaledVector(a, -d.dot(a)).normalize(); this.turn(j, new Q().setFromAxisAngle(a, Math.atan2(f.clone().cross(d).dot(a), f.dot(d)))); }
@@ -150,15 +196,15 @@ export const STUDIES = [
   { name: 'Falling', j: { pelvis: [-34, 14, 20], waist: [-10, 6, 8], chest: [-12, 6, 6], neck: [-10, 0, 0], head: [-16, 14, 0], armL: [-18, 0, 62], armR: [-10, 0, -50], elbowL: [-26, 0, 0], elbowR: [-34, 0, 0], thighL: [-58, 8, 0], thighR: [-10, -14, 0], kneeL: [58, 0, 0], kneeR: [44, 0, 0], footL: [26, 0, 0], footR: [30, 0, 0] }, hand: 'splay', air: .35 }
 ];
 export function studyPose(rig, S) {
-  const keep = rig.get(); rig.set({ q: {}, p: [0, 0, 0] }, true); const f = rig.f;
+  const keep = rig.get(); rig.free = true; rig.set({ q: {}, p: [0, 0, 0] }, true); const f = rig.f;
   for (const j in S.j) rig.setQ(j, E(...S.j[j])); rig.update();
   for (const s of ['L', 'R']) { rig.hands[s] = structuredClone(HAND_POSES[S.hand || 'relaxed']); rig.applyHand(s); }
   const k = f.stature / 1.62;
   if (S.feet) { // stand on flat soles: the pelvis is placed first, the legs reach the floor
     const an = {}; for (const s of 'LR') an[s] = rig.rest('foot.' + s).y - f.floorY; const y0 = f.floorY; f.root.position.add(new V(...S.shift).multiplyScalar(k)); rig.update();
-    for (const s in S.feet) { const [x, z, yaw] = S.feet[s], g = f.group, T = g.localToWorld(new V(x * k, y0 + an[s], rig.rest('foot.' + s).z + z * k)), q = g.getWorldQuaternion(new Q()).multiply(E(0, yaw, 0)), hint = new V(Math.sin(yaw * .8 * rad), 0, 1).applyQuaternion(g.getWorldQuaternion(new Q())); rig.limb('thigh' + s, 'knee' + s, 'foot.' + s, T, hint, { pole: hint }); rig.faceKnee(s, hint); rig.setWorldQ('foot.' + s, q); }
+    for (const s in S.feet) { const [x, z, yaw] = S.feet[s], g = f.group, T = g.localToWorld(new V(x * k, y0 + an[s], rig.rest('foot.' + s).z + z * k)), q = g.getWorldQuaternion(new Q()).multiply(E(0, yaw, 0)), hint = new V(Math.sin(yaw * .8 * rad), 0, 1).applyQuaternion(g.getWorldQuaternion(new Q())); rig.limb('thigh' + s, 'knee' + s, 'foot.' + s, T, hint); rig.setWorldQ('foot.' + s, q); }
   }
   for (const s in S.hang || {}) rig.hang(s, ...S.hang[s]);
-  for (const s in S.ik || {}) { const [bn, ...o] = S.ik[s], t = new V(...o).multiplyScalar(k).applyQuaternion(rig.worldQ(bn)).add(rig.pos(bn)); rig.limb('arm' + s, 'elbow' + s, 'wrist.' + s, t, rig.poleHint('arm', s), S.pole?.[s] ? { pole: new V(...S.pole[s]).normalize().applyQuaternion(rig.worldQ('root')) } : {}); if (S.wrist?.[s]) rig.setQ('hand' + s, E(...S.wrist[s])); }
-  rig.update(); const p = rig.get(); rig.set(keep, true); return p;
+  for (const s in S.ik || {}) { const [bn, ...o] = S.ik[s], t = new V(...o).multiplyScalar(k).applyQuaternion(rig.worldQ(bn)).add(rig.pos(bn)); rig.limb('arm' + s, 'elbow' + s, 'wrist.' + s, t, S.pole?.[s] && new V(...S.pole[s]).normalize().applyQuaternion(rig.worldQ('root'))); if (S.wrist?.[s]) rig.setQ('hand' + s, E(...S.wrist[s])); }
+  rig.free = false; rig.settle(); const p = rig.get(); rig.set(keep, true); return p;
 }
